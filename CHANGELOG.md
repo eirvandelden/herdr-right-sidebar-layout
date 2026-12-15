@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
+
+A release is a signed tag `X.Y.Z` and a GitHub Release that holds its section below.
+
+## 0.1.0 - 2026-12-15
+
+### Added
+
+- The `right` layout, in `layouts/right.json`: the sidebar on the right, and a rounded sheet on the chrome that holds the tabs and the panes.
+- The `tabs-right` mod, cloned from Herdr's `sheet-tabs` mod (0.1.21), in `mods/tabs-right/`: connected tabs from their own feet, window icons from its own folder, no panel code. Hidden tabs fade and get "more" buttons, as in `sheet-tabs` 0.1.21.
+- The `pane-right` mod, cloned from Herdr's `pane` mod (0.1.20), in `mods/pane-right/`: a header that writes black or white on a full-screen program's own color, and keeps no fill or line under a program.
+- The `sheet_margin` and `pane_gaps` options.
+- Licences: MIT for the code, Apache-2.0 for the three files cloned from Herdr.
+
+### Notes
+
+- The layout names no `theme` and has no `golden-ratio` block, so an install shows its own `settings.json` theme.
+- The sidebar needs the `space-folders` mod from [jankeesvw/herdr-space-folders](https://github.com/jankeesvw/herdr-space-folders).
