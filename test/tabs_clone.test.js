@@ -13,14 +13,14 @@ const RENAMES = [
   ["mods/tabs/win-", "mods/tabs-right/win-"],
 ];
 const EDITS = [
-  [/^import \{ Button, h_flex.*\n/m, 'import { h_flex, Scrollbar, ScrollHandle } from "gpui-base";\n'],
-  [/^import \{ spaces, panes, checking.*\n/m, 'import { spaces, panes, run, openOverlay, theme, window, layout, settings } from "herdr";\n'],
+  [/^import \{ Button, h_flex.*\n/m, 'import { h_flex, ScrollHandle } from "gpui-base";\n'],
+  [/^import \{ spaces, panes, checking.*\n/m, 'import { spaces, panes, run, openOverlay, props, theme, window, layout, settings } from "herdr";\n'],
   [/^import \{ SIDEBAR.*\n/m, ""],
   [/^function shownPanel.*?(?=^export default class)/ms, ""],
   [/ {2}savePanel\(space, value\).*?(?= {2}\/\/ One tab per wheel notch)/s, ""],
   [/ {2}\/\/ The first space follows.*?(?= {2}render\(cx\) \{)/s, ""],
   [
-    /    const root = layout\(\), sidebar.*?      : 0;\n/s,
+    / {4}const root = layout\(\), sidebar.*? {6}: 0;\n/s,
     "    const root = layout(), w = window();\n" +
       '    const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights\n' +
       "      ? Math.max(0, (root.traffic_lights[0] + 64) / settings().zoom)\n      : 0;\n",
@@ -81,7 +81,7 @@ test(
   "against sheet-tabs: mod.json is sheet-tabs' plus cloned_from sheet-tabs",
   { skip: unlessShipped(`${SHIPPED_TABS}/mod.json`) },
   () => {
-    const expected = { ...JSON.parse(shipped(`${SHIPPED_TABS}/mod.json`)), cloned_from: { name: "sheet-tabs", version: "0.1.20" } };
+    const expected = { ...JSON.parse(shipped(`${SHIPPED_TABS}/mod.json`)), cloned_from: { name: "sheet-tabs", version: "0.1.21" } };
 
     assert.deepEqual(JSON.parse(modFile("tabs-right", "mod.json")), expected);
   },
