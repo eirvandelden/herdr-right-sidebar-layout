@@ -21,7 +21,8 @@ const trackedFiles = () => git("ls-files", "-z", "--", "layouts", "mods").stdout
 // { mod: ["<file> imports <specifier>"] } for each mod with a path import.
 function pathImports(modsRoot) {
   const found = {};
-  for (const mod of readdirSync(modsRoot).sort()) {
+  const mods = readdirSync(modsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  for (const mod of mods.sort()) {
     const folder = join(modsRoot, mod);
     const hits = readdirSync(folder, { recursive: true })
       .filter((file) => /\.(js|mjs|cjs)$/.test(file))
@@ -72,6 +73,19 @@ test("the path import scan names a mod with a path import", () => {
     writeFileSync(join(root, "helper-user/main.js"), 'import { x } from "./helper.js";\n');
 
     assert.deepEqual(pathImports(root), { "helper-user": ["main.js imports ./helper.js"] });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the path import scan passes over a stray file beside the mod folders", () => {
+  const root = mkdtempSync(join(process.env.TMPDIR ?? "/tmp", "herdr-app-mods"));
+  try {
+    mkdirSync(join(root, "plain"));
+    writeFileSync(join(root, "plain/main.js"), 'import { theme } from "herdr";\n');
+    writeFileSync(join(root, ".DS_Store"), "");
+
+    assert.deepEqual(pathImports(root), {});
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
