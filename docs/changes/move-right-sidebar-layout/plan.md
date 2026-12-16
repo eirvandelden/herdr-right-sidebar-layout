@@ -67,7 +67,7 @@ The right sidebar layout (`layouts/right.json`, `mods/tabs-right`, `mods/pane-ri
 - No mod file imports a path (`./`, `../`, `/`).
 - `package.json` says `0.1.0`, and `CHANGELOG.md` has a `## 0.1.0` section that lists the layout, both clones, the dropped `theme` and `golden-ratio`, the `tabs-right` backport to `sheet-tabs` 0.1.21, and the `space-folders` dependency.
 - `AGENTS.md` names `jankeesvw/herdr-space-folders` as a mod the sidebar needs.
-- `LICENSE` is MIT for Etienne; `LICENSE-APACHE` equals herdr-space-finder's; `NOTICE` says the code is MIT and the three files cloned from Herdr keep Apache-2.0.
+- `LICENSE` is MIT for Etienne; `LICENSE-APACHE` equals herdr-space-finder's; `NOTICE` says the code is MIT and every file under `layouts/` and `mods/`, a copy of Herdr's files, keeps Apache-2.0.
 - `npm test` and `npm run lint` pass.
 
 ## Decisions
@@ -84,6 +84,7 @@ The right sidebar layout (`layouts/right.json`, `mods/tabs-right`, `mods/pane-ri
 - A mixed MIT and Apache-2.0 licence, mirroring herdr-space-finder fully: `LICENSE` (MIT), `LICENSE-APACHE`, a header comment in each clone's `main.js` as one more tested hand edit, and a `NOTICE` file with the licence sentence until the README plan — the repository is public and its clones are changed copies of Herdr's Apache-2.0 files.
 - Autonomous delivery without Codex — Etienne's choice; it matches the coordinator's own mode.
 - Test design C: four test files by artefact, space-finder's resolve hook, one `test/helpers.js` — the same shape as herdr-space-finder, each file a spec of one artefact.
+- Every file under `layouts/` and `mods/` keeps Apache-2.0 in `NOTICE`, not only the three changed files (decided during review, 2026-12-16) — the 11 SVGs are byte copies of Herdr's assets and each `mod.json` is Herdr's plus `cloned_from`, so all are copies of Herdr's Apache-2.0 files.
 - Re-clone `tabs-right` on `sheet-tabs` 0.1.21 in this pull request, after moving it unchanged — `npm test` stays green, it is the backport this repository exists for, and dotfiles stays untouched; Etienne accepts the 0.1.21 tab strip.
 - The riskiest point is a port that drops an assertion: the delivery audits every Ruby assertion in scope against its JS home — a green suite does not prove the port is complete.
 
@@ -331,7 +332,7 @@ All new in this repository:
 - No path import → `test/repository.test.js` `no mod holds a path import`, `the path import scan names a mod with a path import`
 - Version and changelog → `test/repository.test.js` `the package version has a changelog section`; check: `CHANGELOG.md` `## 0.1.0` lists the layout, both clones, the dropped `theme` and `golden-ratio`, and `space-folders`
 - `space-folders` in the docs → check: `grep -n "jankeesvw/herdr-space-folders" AGENTS.md`
-- Licences → check: `cmp LICENSE-APACHE ~/Developer/herdr-space-finder/LICENSE-APACHE`; `head -1 LICENSE` is `MIT License`; `NOTICE` names the three Apache-2.0 files
+- Licences → check: `cmp LICENSE-APACHE ~/Developer/herdr-space-finder/LICENSE-APACHE`; `head -1 LICENSE` is `MIT License`; `NOTICE` names every file under `layouts/` and `mods/` as Apache-2.0
 - Every other layout criterion → `test/layout.test.js` tests 1, 3, 4, 6–16
 - `npm test`, `npm run lint` pass → check: both commands, exit 0, in the delivery evidence
 - The port keeps every in-scope Ruby assertion → check: the assertion audit table (Order of work 10) in the delivery account, with no assertion lacking a JS home
