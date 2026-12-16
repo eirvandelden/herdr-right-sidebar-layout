@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/** @type {string} */
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SHIPPED = join(homedir(), ".config/herdr-app");
 
