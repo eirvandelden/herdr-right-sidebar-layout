@@ -2,8 +2,10 @@ herdr-right-sidebar-layout
 
 The code in this repository is MIT licensed, see LICENSE.
 
-Three files are changed copies of Herdr's own files and keep their Apache-2.0 license, see LICENSE-APACHE:
+Every file under layouts/ and mods/ is a copy of Herdr's own files and keeps its Apache-2.0 license, see LICENSE-APACHE:
 
-- mods/tabs-right/main.js (from Herdr's sheet-tabs mod)
-- mods/pane-right/main.js (from Herdr's pane mod)
-- layouts/right.json (from Herdr's main layout)
+- layouts/right.json, from Herdr's main layout, changed.
+- mods/tabs-right/main.js, from Herdr's sheet-tabs mod, changed.
+- mods/pane-right/main.js, from Herdr's pane mod, changed.
+- mods/tabs-right/mod.json and mods/pane-right/mod.json, from the same mods, with cloned_from added.
+- The SVG files in mods/tabs-right/ and mods/pane-right/, from Herdr's sheet-tabs, tabs and pane mods, unchanged.
