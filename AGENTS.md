@@ -29,5 +29,5 @@ Terms are in `GLOSSARY.md`: mirror edit, sheet, sheet margin, program ink. Use t
 - The clones keep Herdr's Apache-2.0 license (`LICENSE-APACHE`). Each `main.js` starts with a header that marks it as a changed copy. `NOTICE` says which files.
 - herdr-app writes `jsconfig.json` and `*.d.ts` files into a loaded mod folder. They are git-ignored.
 - Never edit the shipped mods or layouts under `~/.config/herdr-app`. herdr-app overwrites them on update.
-- `tabs-right` opens the shipped `sheet-tabs` popup for its "more" buttons (`openOverlay({ mod: "sheet-tabs" })`), because the clone does not carry the popup code.
+- `tabs-right` opens the shipped `sheet-tabs` popup for its "more" buttons (`openOverlay({ mod: "sheet-tabs" })`), because the clone does not carry the popup code. Its `if (this.menu) return this.renderMenu(t);` line stays from the shipped file but never runs: `this.menu` is set only in the popup.
 - A symlinked mod folder is not watched. After a change, restart herdr-app or relink.
