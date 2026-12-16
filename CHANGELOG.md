@@ -12,7 +12,7 @@ A release is a signed tag `X.Y.Z` and a GitHub Release that holds its section be
 - The `tabs-right` mod, cloned from Herdr's `sheet-tabs` mod (0.1.21), in `mods/tabs-right/`: connected tabs from their own feet, window icons from its own folder, no panel code. Hidden tabs fade and get "more" buttons, as in `sheet-tabs` 0.1.21.
 - The `pane-right` mod, cloned from Herdr's `pane` mod (0.1.20), in `mods/pane-right/`: a header that writes black or white on a full-screen program's own color, and keeps no fill or line under a program.
 - The `sheet_margin` and `pane_gaps` options.
-- Licences: MIT for the code, Apache-2.0 for the three files cloned from Herdr.
+- Licences: MIT for the code, Apache-2.0 for every file under `layouts/` and `mods/`, which are copies of Herdr's files (see `NOTICE`).
 
 ### Notes
 
