@@ -1,7 +1,7 @@
 // A temporary repository with a bare `origin` and a work clone, real git, no global or system git config,
 // and fake `gh` and `npm` tools. Not a `.test.js` file, so `node --test` does not run it.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Shell } from "../script/semver/shell.js";
@@ -212,10 +212,6 @@ export class Fixture {
   fakeLog(name) {
     const path = join(this.dir, name);
     return existsSync(path) ? readFileSync(path, "utf8") : "";
-  }
-
-  logToFile(name, text) {
-    appendFileSync(join(this.dir, name), text);
   }
 
   cleanup() {
