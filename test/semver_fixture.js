@@ -6,6 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Shell } from "../script/semver/shell.js";
 
+// git sets GIT_DIR and friends while it runs a hook such as pre-push. The tool under test starts git from this
+// process, so it must not inherit them: they would point every fixture command at the real repository.
+for (const name of Object.keys(process.env)) if (name.startsWith("GIT_")) delete process.env[name];
+
 const GIT_ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
 
 /** @type {(...parts: string[]) => string} */
