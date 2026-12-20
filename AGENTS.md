@@ -19,7 +19,19 @@ Terms are in `GLOSSARY.md`: mirror edit, sheet, sheet margin, program ink. Use t
 
 - `npm ci` — install ESLint.
 - `npm test` — `node --test` with a resolve hook that maps `herdr`, `gpui-kit` and `gpui-base` to `test/stubs/`. Tests that compare with herdr-app's shipped files skip when `~/.config/herdr-app` lacks them. Tests that run `herdr-app check` skip when herdr-app is not installed.
-- `npm run lint` — ESLint on `test/` and the config. It skips `mods/`.
+- `npm run lint` — ESLint on `test/`, `script/` and the config. It skips `mods/`.
+- `node script/semver/bin/surface.js <base> <head>` — the pull request surface check, such as `origin/main HEAD`. Exit 0 passes, 1 fails, 2 is a usage error.
+- `node script/semver/bin/release.js` — the release run. CI only: it refuses outside GitHub Actions, because it resets the branch and pushes.
+
+## Releases
+
+Each merge to `main` ends as one release: a commit `Release X.Y.Z`, a tag `X.Y.Z` (no `v` prefix) and a GitHub Release. `.github/workflows/release.yml` runs `script/semver/bin/release.js`. It is a Node port of the tool in `eirvandelden/MVPA.css` (`script/semver/`), one module per Ruby file, so a fix there backports file by file. Only `rules.js` and `stamp.js` name this repository.
+
+- Add a fragment `changelog.d/<branch-slug>.md` to each pull request. It holds a `level` (`patch`, `minor`, `major`) and the changelog text. `changelog.d/README.md` has the format. Without a fragment the merge releases a patch whose section holds only its heading.
+- Never edit `CHANGELOG.md`, the version in `package.json` or `package-lock.json` by hand, and never edit or delete a fragment that is on `main`. Only a release commit changes them.
+- `.github/workflows/surface.yml` runs the surface check on each pull request. Removing a layout, a mod, a layout option or an option choice needs `level: major`, or an `overrides` entry with a reason for the rule (`layout`, `mod`, `option`, `choice`).
+- The surface check is not a required check, and `main` has no branch protection. An invalid fragment or a failing test can still merge. Every release run then fails until a fix pull request repairs `main`. A branch protection or ruleset on `main` would refuse the release bot's push.
+- The release run tests and lints the release commit before it pushes. The write token is in the environment of the release step only, and the checks run without it.
 
 ## Gotchas
 

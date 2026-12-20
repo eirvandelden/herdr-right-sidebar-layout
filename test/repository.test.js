@@ -109,3 +109,10 @@ test("the package version has a changelog section", () => {
   assert.match(version, /^\d+\.\d+\.\d+$/);
   assert.ok(new RegExp(`^## ${version.replaceAll(".", "\\.")}\\b`, "m").test(changelog), `CHANGELOG.md has no ## ${version}`);
 });
+
+test("package-lock.json carries the package version twice", () => {
+  const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8"));
+
+  assert.deepEqual([lock.version, lock.packages[""].version], [version, version]);
+});
