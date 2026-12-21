@@ -76,6 +76,13 @@ test("every action is first-party or pinned to a commit", () => {
   for (const action of actions) assert.ok(/^actions\//.test(action) || /@[0-9a-f]{40}$/.test(action), `${action} is a mutable third-party reference`);
 });
 
+test("every action in the release job is pinned to a commit", () => {
+  const actions = [...RELEASE.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1]);
+
+  assert.ok(actions.length >= 2);
+  for (const action of actions) assert.match(action, /@[0-9a-f]{40}$/, `${action} gets the write token as its default token input`);
+});
+
 test("the release runs the script on a push to main", () => {
   assert.match(RELEASE, /^on:\n {2}push:\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/m);
   assert.ok(stepRunning(RELEASE, "node script/semver/bin/release.js"));
