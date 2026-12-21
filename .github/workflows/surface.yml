@@ -24,4 +24,6 @@ jobs:
         with:
           node-version: lts/*
       - name: Fail when public surface is removed below a major level
-        run: node script/semver/bin/surface.js "origin/${{ github.base_ref }}" HEAD
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node script/semver/bin/surface.js "origin/${BASE_REF}" HEAD

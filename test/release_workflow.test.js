@@ -86,5 +86,12 @@ test("the surface workflow only reads the repository", () => {
   assert.equal(SURFACE.match(/^\s*permissions:/gm).length, 1);
   assert.ok(!/secrets\./.test(SURFACE));
   assert.match(SURFACE, /^ {2}pull_request:$/m);
-  assert.ok(stepRunning(SURFACE, 'node script/semver/bin/surface.js "origin/${{ github.base_ref }}" HEAD'));
+  assert.ok(stepRunning(SURFACE, 'node script/semver/bin/surface.js "origin/${BASE_REF}" HEAD'));
+});
+
+test("the surface workflow passes the base branch through the environment", () => {
+  const check = stepRunning(SURFACE, "script/semver/bin/surface.js");
+
+  assert.match(check, /^ {8}env:\n {10}BASE_REF: \$\{\{ github\.base_ref \}\}$/m);
+  assert.ok(!/^ {8}run:.*\$\{\{/m.test(check), "an expression in run: is pasted into the shell script");
 });
