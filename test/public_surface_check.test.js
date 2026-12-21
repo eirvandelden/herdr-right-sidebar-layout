@@ -60,6 +60,21 @@ test("deleting a fragment the pull request did not add fails", () => {
   assert.match(result.lines[0], /changelog\.d\/old\.md/);
 });
 
+test("renaming a fragment the pull request did not add fails", () => {
+  fixture = Fixture.create();
+  fixture.land("Existing fragment", { "changelog.d/pending.md": FRAGMENT_OK });
+  fixture.git("fetch", "-q", "origin");
+  fixture.git("checkout", "-q", "-b", "pr");
+  fixture.git("mv", "changelog.d/pending.md", "changelog.d/pending.txt");
+  fixture.commit("Rename the fragment");
+
+  const result = verdict();
+
+  assert.equal(result.passed, false);
+  assert.match(result.lines.join("\n"), /changelog\.d\/pending\.md: a pull request may add a fragment, never edit or delete one/);
+  assert.match(result.lines.join("\n"), /changelog\.d\/pending\.txt: a fragment is a \.md file/);
+});
+
 test("the README is not a fragment", () => {
   fixture = Fixture.create();
   pullRequest({ "changelog.d/README.md": "How to write one.\n" });
