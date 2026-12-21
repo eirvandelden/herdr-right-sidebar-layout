@@ -91,6 +91,15 @@ test("replacing a fragment with a symlink fails", () => {
   assert.match(result.lines[0], /changelog\.d\/old\.md: a pull request may add a fragment, never edit or delete one/);
 });
 
+test("a fragment with a non-ASCII name passes", () => {
+  fixture = Fixture.create();
+  pullRequest({ "changelog.d/café.md": FRAGMENT_OK });
+
+  const result = verdict();
+
+  assert.equal(result.passed, true, result.lines.join("\n"));
+});
+
 test("the README is not a fragment", () => {
   fixture = Fixture.create();
   pullRequest({ "changelog.d/README.md": "How to write one.\n" });

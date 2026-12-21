@@ -18,7 +18,7 @@ export class Snapshot {
 
   /** @type {string[]} */
   get paths() {
-    this.#paths ??= this.#runner.call(["git", "ls-tree", "-r", "--name-only", this.#ref]).split("\n").filter(Boolean);
+    this.#paths ??= this.#runner.call(["git", "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", this.#ref]).split("\n").filter(Boolean);
     return this.#paths;
   }
 

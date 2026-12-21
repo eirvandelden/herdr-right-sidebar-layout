@@ -56,7 +56,7 @@ export class PullRequest {
   }
 
   #changed(filter) {
-    const output = this.#runner.call(["git", "diff", "--name-only", "--no-renames", `--diff-filter=${filter}`, `${this.#base}...${this.#head}`, "--", FRAGMENTS]);
+    const output = this.#runner.call(["git", "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", `--diff-filter=${filter}`, `${this.#base}...${this.#head}`, "--", FRAGMENTS]);
     return output.split("\n").filter(Boolean);
   }
 }

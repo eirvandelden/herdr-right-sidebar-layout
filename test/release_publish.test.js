@@ -256,6 +256,15 @@ test("a stray staged file stops the run", () => {
   assert.deepEqual(fixture.originTags(), []);
 });
 
+test("a fragment with a non-ASCII name is released and deleted", () => {
+  start();
+  fixture.land("A merge", fragmentFile("café", "minor", "### Added\n\n- Café."));
+  const { repo } = repository();
+
+  assert.equal(String(repo.publish()), "1.1.0");
+  assert.deepEqual(fixture.gitIn(fixture.origin, "ls-tree", "-r", "--name-only", "-z", "main", "--", "changelog.d").split("\0").filter(Boolean), []);
+});
+
 test("latest version is the max of the file and the tags", () => {
   start();
   fixture.git("tag", "2.0.0");

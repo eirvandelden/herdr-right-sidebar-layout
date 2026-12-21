@@ -12,6 +12,8 @@ const TAGS = "[0-9]*.[0-9]*.[0-9]*";
 const RELEASE_SUBJECT = /^Release (\d+\.\d+\.\d+)$/;
 const FRAGMENTS = "changelog.d";
 const NO_HOOKS = "core.hooksPath=/dev/null";
+// git quotes a path with a non-ASCII character unless told not to, and a quoted path no longer ends in ".md".
+const PLAIN_PATHS = "core.quotePath=false";
 
 const lines = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
@@ -78,7 +80,7 @@ export class Repository {
   }
 
   #git(...args) {
-    return this.#runner.call(["git", "-c", NO_HOOKS, ...args]);
+    return this.#runner.call(["git", "-c", NO_HOOKS, "-c", PLAIN_PATHS, ...args]);
   }
 
   // Oldest first: [sha, Version] of every release commit.
