@@ -1,6 +1,6 @@
 {
   "name": "herdr-right-sidebar-layout",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A herdr-app layout with the sidebar on the right, and the tabs and pane header mods it needs.",
   "type": "module",
   "private": true,
