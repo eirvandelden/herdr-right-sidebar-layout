@@ -144,7 +144,7 @@ classDiagram
   class Stamp { <<module>> +versionIn(source) +versionSource(source, version) +changelogText(text, release) }
   class Shell { +call(command) string }
   class frontMatter { <<module>> +safeLoad(text) unknown }
-  Repository --> Shell : runs git, gh and npm through
+  Repository --> Shell : runs git and gh through
   Repository --> Stamp : writes stamped paths with
   Repository --> Release : plans 1
   Repository --> Fragment : reads 0..*
@@ -179,7 +179,7 @@ sequenceDiagram
   participant W as release.yml
   participant X as bin/release.js
   participant R as Repository
-  participant G as git, gh, npm (Shell)
+  participant G as git, gh (Shell)
   participant P as Release
   participant S as Stamp
   W ->> X : node script/semver/bin/release.js (GH_TOKEN in this step only)
@@ -196,7 +196,6 @@ sequenceDiagram
     R ->> P : Release.plan(latest, fragments, date)
     R ->> G : git rm consumed fragments
     R ->> S : versionSource(package.json), versionSource(package-lock.json), changelogText(CHANGELOG.md)
-    R ->> G : npm test, npm run lint
     R ->> G : add, commit "Release X.Y.Z" "[skip ci]", diff-tree (verify)
     R ->> G : update-ref tag, push --atomic origin HEAD:refs/heads/main refs/tags/X.Y.Z
     alt push refused or a step threw
@@ -311,7 +310,7 @@ export const PATHS = [...VERSION_PATHS, CHANGELOG_PATH];
 /** @type {(source: string, version: Version) => string} throws RangeError */ export function versionSource(source, version)
 /** @type {(text: string, release: Release) => string} throws RangeError */ export function changelogText(text, release)
 
-// script/semver/repository.js — the checkout a run works in; owns every git, gh and npm call.
+// script/semver/repository.js — the checkout a run works in; owns every git and gh call. It runs no checks.
 export class Repository {
   /** @type {(options?: { root?: string, branch?: string, runner?: { call(command: string[]): string }, clock?: () => Date }) => Repository} */
   constructor(options)
@@ -363,7 +362,7 @@ Not checked: a Node repository without a type checker; the JSDoc `@type` comment
 - The next version is above `package.json` and every `X.Y.Z` tag, enforced by `Repository#latestVersion` and `Version.max`.
 - Nothing is released when no commit landed since the last release commit, enforced by `Repository#isUnreleased`.
 - A major fragment has numbered `### Upgrading` steps and a lower level has none; an override names a known rule id and gives a reason, enforced by `Fragment#validate`.
-- A pull request only adds fragments, enforced by `PullRequest#foreignChanges`, and adds no file to `changelog.d/` but `.md` fragments, enforced by `PullRequest#strayFiles`. The check reads each added fragment at `head` (`Snapshot#read`), never from the working tree.
+- A pull request only adds fragments, enforced by `PullRequest#foreignChanges`, and adds no file to `changelog.d/` but `.md` fragments, enforced by `PullRequest#strayFiles`. The diff runs with `--no-renames`, so a renamed fragment shows as a deleted `.md` and an added file. The check reads each added fragment at `head` (`Snapshot#read`), never from the working tree.
 - Public surface removed below `major` needs an override for its rule, enforced by `SurfaceChange#check`.
 - Front matter outside the subset is refused, never guessed, enforced by `front_matter.safeLoad`.
 - One release run at a time, and the write token reaches only the release step, enforced by `release.yml`.
@@ -466,7 +465,8 @@ Not changed: `package.json`, `package-lock.json` (only release commits change th
 - An invalid fragment on `main` pushes nothing → `test/release_publish.test.js` `an invalid fragment on main pushes no commit and no tag`; `test/release_on_merge.test.js` `the release command prints an error and exits one`
 - The release commit holds only stamped paths and fragments → `test/release_publish.test.js` `the release commit holds only the stamped paths and the fragments`
 - Invalid fragments fail the surface check with the file named → `test/changelog_fragment.test.js` (one test per rule, each asserting the path in the message), `test/release_front_matter.test.js` (one test per refused form), `test/public_surface_check.test.js` `an invalid fragment fails and names its file`
-- Editing or deleting an existing fragment fails → `test/public_surface_check.test.js` `editing a fragment the pull request did not add fails`, `deleting a fragment the pull request did not add fails`
+- Editing, deleting or renaming an existing fragment fails → `test/public_surface_check.test.js` `editing a fragment the pull request did not add fails`, `deleting a fragment the pull request did not add fails`, `renaming a fragment the pull request did not add fails`
+- Invariant: a pull request adds no file to `changelog.d/` but `.md` fragments, and the check reads each added fragment at `head`, enforced by `PullRequest#strayFiles` and `Snapshot#read` → `test/public_surface_check.test.js` `a file in changelog.d that is not a markdown fragment fails`, `the fragments are read at head, not from the working tree`
 - Removing a layout, mod, option or choice below major fails and names it → `test/public_surface_change.test.js` `a removed layout fails below major`, `a removed mod fails below major`, `a removed option fails below major`, `a removed choice fails below major`; `test/public_surface_check.test.js` `the check exits one below major without an override`
 - Major or an override with a reason passes and prints the override → `test/public_surface_change.test.js` `major accepts any removal`, `an override covers only its own rule`; `test/public_surface_check.test.js` `the check exits zero and prints the rule id and reason`, `a major fragment passes`
 - A removal already on `main` does not fail a later pull request → `test/public_surface_change.test.js` `a removal already on the base is not blamed`
@@ -498,9 +498,9 @@ Per changed file, the unit tests expected:
 - `script/semver/rules.js`: `ids name the four rules`, `layout names each layouts json`, `mod names each folder under mods`, `option names each top-level option`, `choice names each choice value`, `a file inside a mod folder is not surface`
 - `script/semver/surface_change.js` and `pull_request.js`: the `public_surface_change` and `public_surface_check` tests above
 - `script/semver/bin/surface.js`: `the check exits zero and prints the rule id and reason`, `the check exits one below major without an override`, `wrong arguments exit two`
-- `script/semver/bin/release.js`: `test/release_on_merge.test.js` runs it in the fixture's work clone with `GITHUB_ACTIONS=true` and fake `gh` and `npm` executables first on `PATH`: `the release command prints the released version` (`released 2.0.0`, exit 0), `the release command prints nothing to release on a release commit tip` (exit 0), `the release command prints an error and exits one` (a failing fake `npm`), and without `GITHUB_ACTIONS`: `the release command refuses outside GitHub Actions` (exit 1, origin unchanged).
+- `script/semver/bin/release.js`: `test/release_on_merge.test.js` runs it in the fixture's work clone with `GITHUB_ACTIONS=true` and fake `gh` and `npm` executables first on `PATH` (the `npm` stub logs and fails, so any use shows): `the release command prints the released version` (`released 2.0.0`, exit 0), `the release command prints nothing to release on a release commit tip` (exit 0), `the release command prints an error and exits one` (an invalid fragment on `main`), and without `GITHUB_ACTIONS`: `the release command refuses outside GitHub Actions` (exit 1, origin unchanged).
 
-Test setup: `test/semver_fixture.js` builds a bare `origin` and a work clone in a temporary folder per test, with real git and no global or system git config. The work clone starts at `1.0.0`: `package.json`, a `package-lock.json` with both root versions, and a `CHANGELOG.md` with `## 1.0.0 - 2026-01-01`; the `0.1.0` case builds its own start state with an annotated tag. Its runner records `gh` calls and returns a fixed release list, and stubs `npm` (pass or fail per test). The surface tests build `layouts/right.json` with two options and their choices, and two mod folders. No network.
+Test setup: `test/semver_fixture.js` builds a bare `origin` and a work clone in a temporary folder per test, with real git and no global or system git config. The work clone starts at `1.0.0`: `package.json`, a `package-lock.json` with both root versions, and a `CHANGELOG.md` with `## 1.0.0 - 2026-01-01`; the `0.1.0` case builds its own start state with an annotated tag. Its runner records `gh` calls and returns a fixed release list, and stubs `npm` as a logging failure that no release may call. The surface tests build `layouts/right.json` with two options and their choices, and two mod folders. No network.
 
 ---
 Domain skills applied: software-design, glossary, diagrams, object-oriented-design, dependencies.
