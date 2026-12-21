@@ -45,4 +45,13 @@ The rule ids are:
 - `option`: a key of a layout's `options`, such as `right.sheet_margin`.
 - `choice`: a choice value of an option, such as `right.sheet_margin=4`.
 
+An override covers only its own rule. Removing or renaming a layout also removes its options and their choices, so the fragment needs all three:
+
+```markdown
+---
+level: minor
+overrides: {layout: "renamed right to sidebar-right", option: "moved with the layout", choice: "moved with the layout"}
+---
+```
+
 Front matter takes a small subset of YAML: `key: value` lines, one nested mapping under `overrides`, a one-line `{rule: "reason"}`, quotes and `#` comments. Anything else is refused.
