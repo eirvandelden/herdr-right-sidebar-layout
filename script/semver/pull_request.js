@@ -25,7 +25,7 @@ export class PullRequest {
 
   /** @type {() => Verdict} */
   verdict() {
-    const problems = this.#foreignChanges();
+    const problems = [...this.#foreignChanges(), ...this.#strayFiles()];
     if (problems.length) return new Verdict(problems, []);
     try {
       const head = Snapshot.at(this.#head, { runner: this.#runner });
@@ -41,6 +41,13 @@ export class PullRequest {
 
   #foreignChanges() {
     return this.#fragments("MDR").map((path) => `${path}: a pull request may add a fragment, never edit or delete one`);
+  }
+
+  // A file the release would never read, so its text would never ship and it would never be deleted.
+  #strayFiles() {
+    return this.#changed("A")
+      .filter((path) => path !== README && !path.endsWith(".md"))
+      .map((path) => `${path}: a fragment is a .md file; the release reads nothing else in ${FRAGMENTS}/`);
   }
 
   #fragments(filter) {

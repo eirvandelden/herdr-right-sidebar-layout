@@ -78,6 +78,16 @@ test("the fragments are read at head, not from the working tree", () => {
   assert.match(result.lines[0], /changelog\.d\/bad\.md: unknown level "huge"/);
 });
 
+test("a file in changelog.d that is not a markdown fragment fails", () => {
+  fixture = Fixture.create();
+  pullRequest({ "changelog.d/my-branch.markdown": FRAGMENT_OK });
+
+  const result = verdict();
+
+  assert.equal(result.passed, false);
+  assert.match(result.lines[0], /changelog\.d\/my-branch\.markdown: a fragment is a \.md file/);
+});
+
 test("the check exits one below major without an override", () => {
   fixture = Fixture.create();
   pullRequest({ "changelog.d/pr.md": FRAGMENT_OK }, { remove: ["mods/pane-right"] });

@@ -23,6 +23,7 @@ level: minor
 - `level` is `patch`, `minor` or `major`: the size of the change as an install sees it.
 - Sections are `### Added`, `### Changed`, `### Fixed` and `### Upgrading`, each at most once. Nothing comes before the first heading.
 - `### Upgrading` belongs to `level: major` only, and a major fragment needs it: numbered steps (`1. `), with indented lines to continue a step.
+- A fragment ends in `.md`. The `Surface` check refuses any other new file in `changelog.d/`, because the release reads only `.md` fragments.
 
 ## Removing public surface
 
