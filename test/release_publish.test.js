@@ -265,6 +265,19 @@ test("a fragment with a non-ASCII name is released and deleted", () => {
   assert.deepEqual(fixture.gitIn(fixture.origin, "ls-tree", "-r", "--name-only", "-z", "main", "--", "changelog.d").split("\0").filter(Boolean), []);
 });
 
+test("a Release subject inside a merged branch is no release point", () => {
+  start();
+  fixture.git("checkout", "-q", "-b", "side");
+  fixture.commit("Release 9.9.9");
+  fixture.git("checkout", "-q", "main");
+  fixture.git("merge", "-q", "--no-ff", "-m", "Merge side", "side");
+  fixture.git("push", "-q", "origin", "main");
+  const { repo } = repository();
+
+  assert.equal(String(repo.publish()), "1.0.1");
+  assert.deepEqual(fixture.originTags(), ["1.0.1"]);
+});
+
 test("latest version is the max of the file and the tags", () => {
   start();
   fixture.git("tag", "2.0.0");

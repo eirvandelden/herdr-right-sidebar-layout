@@ -45,7 +45,7 @@ export class Repository {
   /** @type {() => boolean} */
   isUnreleased() {
     const last = this.#releasePoints().at(-1);
-    return last ? Number(this.#git("rev-list", "--count", `${last[0]}..HEAD`)) > 0 : true;
+    return last ? Number(this.#git("rev-list", "--count", "--first-parent", `${last[0]}..HEAD`)) > 0 : true;
   }
 
   /** @type {() => Version} */
@@ -85,7 +85,7 @@ export class Repository {
 
   // Oldest first: [sha, Version] of every release commit.
   #releasePoints() {
-    return this.#git("log", "--reverse", "--format=%H%x09%s")
+    return this.#git("log", "--first-parent", "--reverse", "--format=%H%x09%s")
       .split("\n")
       .flatMap((line) => {
         const [sha, subject] = line.split("\t");
