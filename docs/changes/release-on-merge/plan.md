@@ -66,8 +66,8 @@ A merge to `main` changes the layout or the mods, but the version stays at `0.1.
 - A release commit that has no tag or no GitHub Release gets them on the next run, before anything new is released.
 - A tag `X.Y.Z` that already points at another commit stops the run with an error; nothing is pushed.
 - When `main` moved during the run and the push is refused, the run rolls back and tries again, at most 3 times, then fails. A fragment that landed in between joins the retried release.
-- When `npm test` or `npm run lint` fails during the run, no release commit and no tag reach `origin`.
-- `npm test` and `npm run lint` run without the write token: it is neither in their environment nor in `.git/config`.
+- An invalid fragment on `main` stops the run: no release commit and no tag reach `origin`.
+- The release job installs and runs no npm package: it runs only git, gh and Node built-ins beside the write token, and the token is never in `.git/config` or the remote URL.
 - The release commit changes only `package.json`, `package-lock.json`, `CHANGELOG.md` and the fragments it used; anything else stops the run.
 - A pull request whose fragment says `level: huge`, has no front matter, has text before its first `###` heading, repeats or invents a section, has `### Upgrading` below major, lacks numbered `### Upgrading` steps at major, names an unknown override rule, gives an override no reason, or uses front matter outside the supported subset fails the surface check with a message that names the file.
 - A pull request that edits or deletes a fragment already on `main` fails the surface check.
@@ -86,6 +86,7 @@ A merge to `main` changes the layout or the mods, but the version stays at `0.1.
 - Etienne approved `.github/workflows/release.yml` and one pull request check workflow now (playbook rule 13) — no other deploy config.
 - No `v` prefix on tags — the request says "following semver but without the v prefix".
 - Do not vendor the Ruby tool unchanged, and do not leave the surface check out — rejected in the brainstorm.
+- Drop npm from the release job (2026-12-21, review round 1): no `npm ci`, no `npm test`, no `npm run lint` in the release run — any process in the job can read the write token from its parent's environment (`/proc/<pid>/environ`), so a scrubbed child environment does not keep it from third-party npm code. Chosen over splitting the release into a read-only build job and a write-only push job (more workflow and tool code) and over keeping the checks and documenting the exposure. Tests run on GitHub again once `ci-on-pull-requests` lands.
 
 ## Open questions
 
@@ -219,7 +220,7 @@ export class Invalid extends Error {}
 export class Failed extends Error {}
 
 // script/semver/shell.js — runs a command in a directory and returns its output; throws Failed with the output when it fails.
-// `env` replaces the inherited environment; Repository passes one without the token for the checks.
+// `env` replaces the inherited environment.
 export class Shell {
   /** @type {(root?: string, options?: { env?: Record<string, string> }) => Shell} */ constructor(root = process.cwd(), options)
   /** @type {(command: string[]) => string} */ call(command)
@@ -250,6 +251,7 @@ export function safeLoad(text)
 // script/semver/fragment.js — one pull request's changelog entry; validates itself on read.
 export class Fragment {
   /** @type {(path: string) => Fragment} throws Invalid, its message always starting with the path */ static read(path)
+  /** @type {(text: string, path: string) => Fragment} throws Invalid, its message always starting with the path */ static parse(text, path)
   /** @type {Level} */ get level()
   /** @type {Record<string, string>} */ get overrides()
   /** @type {string[]} */ get upgradingSteps()
@@ -300,12 +302,11 @@ export class PullRequest {
 // option: "right.sheet_margin" for each key of the layout's top-level "options"
 // choice: "right.sheet_margin=4" for each options.<key>.choices[].value
 
-// script/semver/stamp.js — repository-specific: the files a release stamps, and how.
+// script/semver/stamp.js — repository-specific: the files a release stamps, and how. No checks: see Decisions.
 export const VERSION_PATH = "package.json";
 export const VERSION_PATHS = ["package.json", "package-lock.json"];
 export const CHANGELOG_PATH = "CHANGELOG.md";
 export const PATHS = [...VERSION_PATHS, CHANGELOG_PATH];
-export const CHECKS = [["npm", "test"], ["npm", "run", "lint"]];
 /** @type {(source: string) => string} */ export function versionIn(source)
 /** @type {(source: string, version: Version) => string} throws RangeError */ export function versionSource(source, version)
 /** @type {(text: string, release: Release) => string} throws RangeError */ export function changelogText(text, release)
@@ -335,8 +336,8 @@ Port notes, kept as comments where they matter:
 - `stamp.changelogText` inserts the notes and a blank line above the first `^## <digit>` heading. It throws when any `## X.Y.Z ` heading already exists, whatever its date (MVPA.css refuses only the same date), or when there is no release heading.
 - `Fragment.read` prefixes every `Invalid` it gets from `Level.parse` and `front_matter.safeLoad` with `<path>: `, so each refusal names the file. MVPA.css's `unknown level` message has no path.
 - `Repository#repair` compares the release commit with the peeled remote tag (`refs/tags/X^{}`) when there is one, else the plain ref. `git ls-remote` gives the tag object for an annotated tag; MVPA.css compares that and would refuse a correct annotated tag.
-- `Repository#commit` runs `stamp.CHECKS` through a second `Shell` whose environment is the process environment without `GH_TOKEN`, `GITHUB_TOKEN` and every `GIT_CONFIG_*` variable.
-- The workflow gives git the token through `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0=http.https://github.com/.extraheader` and `GIT_CONFIG_VALUE_0=AUTHORIZATION: basic <base64 of x-access-token:token>` in the release step's env (the header `actions/checkout` itself uses), not by `git remote set-url`. So the token never lands in `.git/config`, and the checks, which run npm packages, never see it. This differs from MVPA.css, whose checks are `rake test` and `gem build`.
+- `Repository#commit` runs no checks: MVPA.css runs `rake test` and `gem build` there, but this repository's checks need npm packages, and none may run beside the write token (see Decisions).
+- The workflow gives git the token through `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0=http.https://github.com/.extraheader` and `GIT_CONFIG_VALUE_0=AUTHORIZATION: basic <base64 of x-access-token:token>` in the release step's env (the header `actions/checkout` itself uses), not by `git remote set-url`. So the token never lands in `.git/config`. The step masks the encoded header with `::add-mask::`, as appkit does.
 - `Release#notes` puts a blank line after each `###` heading, to match this repository's `CHANGELOG.md`. MVPA.css has none.
 - `item.split(":", 2)` truncates in JavaScript; the port uses `item.slice(0, item.indexOf(":"))`.
 
@@ -344,7 +345,7 @@ Not checked: a Node repository without a type checker; the JSDoc `@type` comment
 
 ### Complexity
 
-- Release run, per attempt (at most 3), with F fragments and U release commits that lack a tag or GitHub Release: about 20 + F + 4U process spawns. `npm test` and `npm run lint` take seconds and dominate. Normally U = 0. A tip that is a release commit costs about 5 spawns and makes no commit.
+- Release run, per attempt (at most 3), with F fragments and U release commits that lack a tag or GitHub Release: about 20 + F + 4U process spawns. The `git fetch` and `git push` round trips dominate. Normally U = 0. A tip that is a release commit costs about 5 spawns and makes no commit.
 - Fragment order costs F `git log --diff-filter=A` calls, each O(commits on `main`), as in MVPA.css. Fine at this repository's size.
 - Surface check, with L layout files (L = 1 today): 1 `merge-base`, 1 `git diff`, and per snapshot (fork point, head, base) 1 `ls-tree` and up to 2L `git show`: about 6 + 6L spawns.
 - No database; every parse is O(size of the file).
@@ -354,16 +355,15 @@ Not checked: a Node repository without a type checker; the JSDoc `@type` comment
 - A release commit changes only the stamped paths and deletes only fragments, enforced by `Repository#verifyCommit` before the push.
 - The branch and its tag reach `origin` together or not at all, enforced by `git push --atomic` and `Repository#rollback`.
 - `package.json` `version` equals `package-lock.json` `version` and `packages[""].version`, enforced by `stamp.versionSource` during a release and by `test/repository.test.js` on every test run.
-- The package version has a `## X.Y.Z` section in `CHANGELOG.md`, enforced by the existing `test/repository.test.js` test, which runs in the release checks. A release never adds a second section for a version, enforced by `stamp.changelogText`.
+- The package version has a `## X.Y.Z` section in `CHANGELOG.md`, enforced by `stamp.versionSource` and `stamp.changelogText`, which stamp both in one release commit, and by the existing `test/repository.test.js` test on every test run. A release never adds a second section for a version, enforced by `stamp.changelogText`.
 - A published tag never moves, enforced by `Repository#repair`, which throws when the remote tag (peeled for an annotated tag) points at another commit.
-- The write token never reaches `npm test` or `npm run lint`, enforced by the checks' own `Shell` environment and by the workflow's token-by-env setup.
+- No npm package runs beside the write token, enforced by `release.yml` (no `npm` step) and `Repository` (no check calls), and pinned by `test/release_workflow.test.js` `the release job runs no npm code beside the write token` and `test/release_publish.test.js` `the release runs no npm command`.
 - The release run starts only on GitHub Actions, enforced by `bin/release.js`.
 - Every release commit ends with its tag and GitHub Release, oldest first, enforced by `Repository#reconcile` at the start of each attempt.
 - The next version is above `package.json` and every `X.Y.Z` tag, enforced by `Repository#latestVersion` and `Version.max`.
 - Nothing is released when no commit landed since the last release commit, enforced by `Repository#isUnreleased`.
-- No release commit exists unless `npm test` and `npm run lint` pass on it, enforced by `Repository#commit`, which runs `stamp.CHECKS` before committing.
 - A major fragment has numbered `### Upgrading` steps and a lower level has none; an override names a known rule id and gives a reason, enforced by `Fragment#validate`.
-- A pull request only adds fragments, enforced by `PullRequest#foreignChanges`.
+- A pull request only adds fragments, enforced by `PullRequest#foreignChanges`, and adds no file to `changelog.d/` but `.md` fragments, enforced by `PullRequest#strayFiles`. The check reads each added fragment at `head` (`Snapshot#read`), never from the working tree.
 - Public surface removed below `major` needs an override for its rule, enforced by `SurfaceChange#check`.
 - Front matter outside the subset is refused, never guessed, enforced by `front_matter.safeLoad`.
 - One release run at a time, and the write token reaches only the release step, enforced by `release.yml`.
@@ -398,8 +398,7 @@ These defaults were chosen without Etienne; the brainstorm left them open. Each 
 - GitHub Actions: the `push` to `main` and `workflow_dispatch` events (release), the `pull_request` event (surface check).
 - `GITHUB_TOKEN` with `contents: write` in the release job only; `gh release list` and `gh release create` on the runner.
 - `git` on the runner and in the test fixtures (temporary repositories with a bare `origin`).
-- `npm ci`, `npm test`, `npm run lint` inside the release run.
-- `test/repository.test.js`: its "the package version has a changelog section" test runs inside every release.
+- No npm inside the release run (see Decisions).
 - The lefthook pre-push job runs `npm test`, so the new tests run before every push.
 
 ## Files that change
@@ -408,13 +407,13 @@ New:
 
 - `script/semver/errors.js`, `shell.js`, `level.js`, `version.js`, `front_matter.js`, `fragment.js`, `release.js`, `snapshot.js`, `surface_change.js`, `pull_request.js`, `semver.js` — generic modules, ported from MVPA.css.
 - `script/semver/rules.js` — this repository's surface rules.
-- `script/semver/stamp.js` — this repository's stamped paths and checks.
-- `script/semver/repository.js` — the release run; generic, it takes paths and checks from `stamp.js`.
+- `script/semver/stamp.js` — this repository's stamped paths.
+- `script/semver/repository.js` — the release run; generic, it takes the paths from `stamp.js`.
 - `script/semver/bin/release.js`, `script/semver/bin/surface.js` — the two commands.
 - `changelog.d/README.md` — how to write a fragment; the rule ids `layout`, `mod`, `option`, `choice`.
 - `changelog.d/release-on-merge.md` — this change's fragment, `level: patch`.
-- `.github/workflows/release.yml` — MVPA.css's file with `setup-rv` replaced by `actions/setup-node` (`lts/*`) and `npm ci`, the command `node script/semver/bin/release.js`, and the token passed to git through `GIT_CONFIG_*` env instead of `git remote set-url`.
-- `.github/workflows/surface.yml` — MVPA.css's file with `setup-node` and `node script/semver/bin/surface.js "origin/${{ github.base_ref }}" HEAD`. No `npm ci`: built-ins only.
+- `.github/workflows/release.yml` — MVPA.css's file with `setup-rv` replaced by `actions/setup-node` (`lts/*`), no `npm ci`, an `::add-mask::` of the encoded token, the command `node script/semver/bin/release.js`, and the token passed to git through `GIT_CONFIG_*` env instead of `git remote set-url`.
+- `.github/workflows/surface.yml` — MVPA.css's file with `setup-node` and `node script/semver/bin/surface.js "origin/${BASE_REF}" HEAD`, `BASE_REF` set from `github.base_ref` in the step's `env`. No `npm ci`: built-ins only.
 - `test/semver_fixture.js` — a temporary repository with a bare `origin`, a runner that records `gh`, stubs `npm` and runs real git, and a tree with `layouts/right.json` and two mod folders. Every fixture git call, and the `Shell` it hands to `Repository`, runs with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_SYSTEM=/dev/null`, as `git()` in `test/helpers.js` does, plus local `user.*`, `commit.gpgsign false`, `tag.gpgsign false` and `core.hooksPath /dev/null`, so Etienne's signing config never runs. Not a `.test.js` file, so `node --test` does not run it.
 - `test/release_shell.test.js`, `test/release_snapshot.test.js`, `test/release_level.test.js`, `test/release_version.test.js`, `test/release_front_matter.test.js`, `test/changelog_fragment.test.js`, `test/release_notes.test.js`, `test/release_stamp.test.js`, `test/release_publish.test.js`, `test/release_on_merge.test.js`, `test/public_surface_rules.test.js`, `test/public_surface_change.test.js`, `test/public_surface_check.test.js`, `test/release_workflow.test.js`, `test/release_generic_files.test.js`.
 
@@ -443,7 +442,7 @@ Not changed: `package.json`, `package-lock.json` (only release commits change th
 ## Risks
 
 - The surface check is not binding: `main` has no branch protection, so a red check still merges. A merged invalid fragment or failing test makes every later release run fail until a fix pull request lands. The check also runs the pull request head's own `rules.js`, so a pull request can weaken its own check. `AGENTS.md` says how to recover. A required status check is out of scope.
-- No CI runs `npm test` on pull requests (a separate change). The lefthook pre-push job runs it locally; the release run is the first place GitHub runs it.
+- No CI runs `npm test` on GitHub (a separate change, `ci-on-pull-requests`); the release run no longer runs it either. Until that change lands, the lefthook pre-push job is the only place the tests run.
 - The first real release happens only after Etienne merges, so the workflow's end-to-end run on GitHub is not proven before the pull request. Mitigation: the acceptance test runs the whole release against a real bare repository; the first merge is watched, and `workflow_dispatch` can re-run it. A failed first run leaves `main` unchanged (rollback), or leaves a release commit that the next run reconciles.
 - A future branch protection or ruleset on `main` refuses the bot's push. The run then fails after 3 attempts and pushes nothing. Out of scope; `AGENTS.md` notes it.
 - The front matter parser is new code, not a YAML library. It refuses everything outside the subset, so a wrong fragment fails the surface check instead of being misread.
@@ -459,12 +458,12 @@ Not changed: `package.json`, `package-lock.json` (only release commits change th
 - Nothing since the last release commit releases nothing and prints `nothing to release` → `test/release_publish.test.js` `a release commit tip releases nothing`; `test/release_on_merge.test.js` `the release command prints nothing to release on a release commit tip`
 - A release run outside GitHub Actions refuses → `test/release_on_merge.test.js` `the release command refuses outside GitHub Actions`
 - An annotated tag on its release commit counts as published → `test/release_publish.test.js` `an annotated tag on the right commit is accepted`
-- The checks run without the write token → `test/release_publish.test.js` `the checks run without the token in their environment`; `test/release_workflow.test.js` `the token never sits in the remote url`
+- No npm code runs beside the write token → `test/release_publish.test.js` `the release runs no npm command`; `test/release_workflow.test.js` `the release job runs no npm code beside the write token`, `the token never sits in the remote url`, `the encoded token is masked in the log`
 - First run after this change releases `0.1.1`, not `0.1.0` → `test/release_publish.test.js` `an annotated 0.1.0 tag and release without a release commit release 0.1.1`
 - A release commit without tag or GitHub Release is repaired first → `test/release_publish.test.js` `a missing release is repaired before the next release`, `reconcile repairs every release commit after the last published one`
 - A tag on another commit stops the run → `test/release_publish.test.js` `a tag on another commit stops the release`
 - A refused push rolls back and retries at most 3 times; a late fragment joins → `test/release_publish.test.js` `a rejected push is retried with the new main`, `a late major fragment joins the retried release`, `three rejected pushes fail and leave origin unchanged`
-- Failing checks push nothing → `test/release_publish.test.js` `failing checks push no commit and no tag`
+- An invalid fragment on `main` pushes nothing → `test/release_publish.test.js` `an invalid fragment on main pushes no commit and no tag`; `test/release_on_merge.test.js` `the release command prints an error and exits one`
 - The release commit holds only stamped paths and fragments → `test/release_publish.test.js` `the release commit holds only the stamped paths and the fragments`
 - Invalid fragments fail the surface check with the file named → `test/changelog_fragment.test.js` (one test per rule, each asserting the path in the message), `test/release_front_matter.test.js` (one test per refused form), `test/public_surface_check.test.js` `an invalid fragment fails and names its file`
 - Editing or deleting an existing fragment fails → `test/public_surface_check.test.js` `editing a fragment the pull request did not add fails`, `deleting a fragment the pull request did not add fails`
