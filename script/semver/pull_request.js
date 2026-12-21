@@ -39,8 +39,9 @@ export class PullRequest {
     }
   }
 
+  // Every change but an add (a lowercase filter letter excludes): an edit, delete, type change or copy.
   #foreignChanges() {
-    return this.#fragments("MDR").map((path) => `${path}: a pull request may add a fragment, never edit or delete one`);
+    return this.#fragments("a").map((path) => `${path}: a pull request may add a fragment, never edit or delete one`);
   }
 
   // A file the release would never read, so its text would never ship and it would never be deleted.

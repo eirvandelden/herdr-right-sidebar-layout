@@ -1,6 +1,7 @@
 // Spec of the surface check: the fragments a pull request adds, and the bin/surface.js command.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { PullRequest } from "../script/semver/pull_request.js";
@@ -73,6 +74,21 @@ test("renaming a fragment the pull request did not add fails", () => {
   assert.equal(result.passed, false);
   assert.match(result.lines.join("\n"), /changelog\.d\/pending\.md: a pull request may add a fragment, never edit or delete one/);
   assert.match(result.lines.join("\n"), /changelog\.d\/pending\.txt: a fragment is a \.md file/);
+});
+
+test("replacing a fragment with a symlink fails", () => {
+  fixture = Fixture.create();
+  fixture.land("Existing fragment", { "changelog.d/old.md": FRAGMENT_OK, "other.md": "Not a fragment.\n" });
+  fixture.git("fetch", "-q", "origin");
+  fixture.git("checkout", "-q", "-b", "pr");
+  rmSync(join(fixture.work, "changelog.d/old.md"));
+  symlinkSync("../other.md", join(fixture.work, "changelog.d/old.md"));
+  fixture.commit("Point the fragment elsewhere");
+
+  const result = verdict();
+
+  assert.equal(result.passed, false);
+  assert.match(result.lines[0], /changelog\.d\/old\.md: a pull request may add a fragment, never edit or delete one/);
 });
 
 test("the README is not a fragment", () => {
