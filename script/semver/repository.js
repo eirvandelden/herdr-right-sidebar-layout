@@ -12,7 +12,6 @@ const TAGS = "[0-9]*.[0-9]*.[0-9]*";
 const RELEASE_SUBJECT = /^Release (\d+\.\d+\.\d+)$/;
 const FRAGMENTS = "changelog.d";
 const NO_HOOKS = "core.hooksPath=/dev/null";
-const SECRET = /^(GH_TOKEN|GITHUB_TOKEN|GIT_CONFIG_.*)$/;
 
 const lines = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
@@ -25,26 +24,19 @@ function parse(text) {
   }
 }
 
-const environmentWithoutToken = (env) => Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET.test(name)));
-
-/** The checkout the run works in. Owns every git, gh and check call. */
+/** The checkout the run works in. Owns every git and gh call. It runs no checks: no package code may run beside the write token. */
 export class Repository {
   #root;
   #branch;
   #runner;
-  #checks;
   #clock;
   #lastRefusal = "";
 
-  /**
-   * `env` is the environment the checks start from; they run without the write token.
-   * @type {(options?: { root?: string, branch?: string, runner?: { call(command: string[]): string }, clock?: () => Date, env?: Record<string, string> }) => Repository}
-   */
-  constructor({ root = process.cwd(), branch = "main", runner = new Shell(root), clock = () => new Date(), env = process.env } = {}) {
+  /** @type {(options?: { root?: string, branch?: string, runner?: { call(command: string[]): string }, clock?: () => Date }) => Repository} */
+  constructor({ root = process.cwd(), branch = "main", runner = new Shell(root), clock = () => new Date() } = {}) {
     this.#root = root;
     this.#branch = branch;
     this.#runner = runner;
-    this.#checks = new Shell(root, { env: environmentWithoutToken(env) });
     this.#clock = clock;
   }
 
@@ -167,7 +159,6 @@ export class Repository {
     const consumed = this.#consumed(release);
     if (consumed.length) this.#git("rm", "-q", "--", ...consumed);
     this.#stampFiles(release);
-    this.#check();
     this.#git("add", ...stamp.PATHS);
     this.#git("commit", "-q", "-m", `Release ${tag}`, "-m", "[skip ci]");
     this.#verifyCommit(release);
@@ -186,17 +177,6 @@ export class Repository {
   #write(path, change) {
     const full = join(this.#root, path);
     writeFileSync(full, change(readFileSync(full, "utf8")));
-  }
-
-  // The checks run third-party code, so they run without the write token.
-  #check() {
-    for (const command of stamp.CHECKS) {
-      try {
-        this.#checks.call(command);
-      } catch (error) {
-        throw new Failed(`${command.join(" ")} failed, so nothing is released: ${error.message}`);
-      }
-    }
   }
 
   #verifyCommit(release) {

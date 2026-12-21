@@ -59,6 +59,16 @@ test("the token never sits in the remote url", () => {
   assert.match(release, /export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic \$\{credentials\}"/);
 });
 
+test("the encoded token is masked in the log", () => {
+  const release = stepRunning(RELEASE, "script/semver/bin/release.js");
+
+  assert.match(release, /echo "::add-mask::\$\{credentials\}"\n(?=[\s\S]*export GIT_CONFIG_VALUE_0)/);
+});
+
+test("the release job runs no npm code beside the write token", () => {
+  assert.ok(!/\bnpm\b/.test(RELEASE), "npm in the release job can read the token from its parent's environment");
+});
+
 test("every action is first-party or pinned to a commit", () => {
   const actions = [...(RELEASE + SURFACE).matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1]);
 

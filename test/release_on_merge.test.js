@@ -84,11 +84,12 @@ test("the release command prints the released version", () => {
 
 test("the release command prints an error and exits one", () => {
   fixture = Fixture.create();
-  fixture.installFakeTools({ npmStatus: 1 });
+  fixture.installFakeTools();
+  landFragments(["bad", fragment("huge")]);
 
   const result = release({ GITHUB_ACTIONS: "true" });
 
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /npm test failed/);
+  assert.match(result.stderr, /changelog\.d\/bad\.md: unknown level "huge"/);
   assert.deepEqual(fixture.originTags(), []);
 });

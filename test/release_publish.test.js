@@ -1,7 +1,7 @@
-// Spec of Repository: the release run against a real bare origin, with a recording gh and a stubbed npm.
+// Spec of Repository: the release run against a real bare origin, with a recording gh and an npm stub that must stay unused.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { Failed } from "../script/semver/errors.js";
+import { Failed, Invalid } from "../script/semver/errors.js";
 import { Repository } from "../script/semver/repository.js";
 import { Fixture, fragment, packageJson, packageLock } from "./semver_fixture.js";
 
@@ -14,9 +14,9 @@ const start = (options, tools) => {
   return fixture;
 };
 const clock = () => new Date("2026-02-03T10:00:00Z");
-const repository = (extraEnv = {}) => {
+const repository = () => {
   const runner = fixture.runner();
-  return { runner, repo: new Repository({ root: fixture.work, runner, clock, env: { ...fixture.env, ...extraEnv } }) };
+  return { runner, repo: new Repository({ root: fixture.work, runner, clock }) };
 };
 const pushes = (runner) => runner.calls.filter((command) => command.includes("--atomic")).length;
 
@@ -83,17 +83,14 @@ test("an annotated tag on the right commit is accepted", () => {
   assert.deepEqual(fixture.releaseCalls.map((call) => call.tag), ["1.1.0"]);
 });
 
-test("the checks run without the token in their environment", () => {
+test("the release runs no npm command", () => {
   start();
-  const { repo } = repository({ GH_TOKEN: "secret-one", GITHUB_TOKEN: "secret-two", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.extraheader", GIT_CONFIG_VALUE_0: "secret-three" });
+  fixture.land("A merge", fragmentFile("add", "minor", "### Added\n\n- A."));
+  const { runner, repo } = repository();
 
-  repo.publish();
-
-  const seen = fixture.fakeLog("npm.env");
-  assert.ok(seen.includes("FAKE_DIR="), "the checks ran");
-  for (const name of ["GH_TOKEN", "GITHUB_TOKEN", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]) assert.ok(!seen.includes(`${name}=`), name);
-  assert.ok(!seen.includes("secret-"));
-  assert.deepEqual(fixture.fakeLog("npm.log").trim().split("\n"), ["test", "run lint"]);
+  assert.equal(String(repo.publish()), "1.1.0");
+  assert.equal(fixture.fakeLog("npm.log"), "");
+  assert.ok(!runner.calls.some((command) => command[0] === "npm"));
 });
 
 test("an annotated 0.1.0 tag and release without a release commit release 0.1.1", () => {
@@ -218,13 +215,13 @@ test("the push is atomic", () => {
   assert.deepEqual(fixture.originTags(), ["1.0.1"]);
 });
 
-test("failing checks push no commit and no tag", () => {
-  start({}, { npmStatus: 1 });
-  fixture.land("A merge", fragmentFile("add", "minor", "### Added\n\n- A."));
+test("an invalid fragment on main pushes no commit and no tag", () => {
+  start();
+  fixture.land("A merge", fragmentFile("bad", "huge", "### Added\n\n- A."));
   const before = fixture.originLog();
   const { repo } = repository();
 
-  assert.throws(() => repo.publish(), (error) => error instanceof Failed && /npm test failed/.test(error.message));
+  assert.throws(() => repo.publish(), (error) => error instanceof Invalid && /changelog\.d\/bad\.md: unknown level "huge"/.test(error.message));
   assert.deepEqual(fixture.originLog(), before);
   assert.deepEqual(fixture.originTags(), []);
   assert.deepEqual(fixture.releaseCalls, []);
@@ -244,10 +241,15 @@ test("the release commit holds only the stamped paths and the fragments", () => 
 });
 
 test("a stray staged file stops the run", () => {
-  start({}, { npmExtra: "echo stray > stray.txt; git add stray.txt" });
+  start();
   fixture.land("A merge", { "notes.txt": "x" });
   const before = fixture.originLog();
-  const { repo } = repository();
+  const { runner, repo } = repository();
+  runner.before = (command) => {
+    if (!command.includes("commit")) return;
+    fixture.write("stray.txt", "stray\n");
+    fixture.git("add", "stray.txt");
+  };
 
   assert.throws(() => repo.publish(), (error) => error instanceof Failed && /would hold stray\.txt/.test(error.message));
   assert.deepEqual(fixture.originLog(), before);

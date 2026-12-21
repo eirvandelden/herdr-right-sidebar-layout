@@ -26,8 +26,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - name: Install the dev dependencies
-        run: npm ci
       - name: Set the commit author
         run: |
           git config user.name "github-actions[bot]"
@@ -37,8 +35,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # git gets the token as an HTTP header in its environment, never in .git/config or the remote URL.
-          # The release run drops the token again before it runs npm test and npm run lint.
+          # This job installs no packages and runs only git, gh and Node built-ins: any process here can read the token.
           credentials="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+          echo "::add-mask::${credentials}"
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${credentials}"

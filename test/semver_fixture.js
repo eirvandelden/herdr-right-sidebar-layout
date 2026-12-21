@@ -186,8 +186,8 @@ export class Fixture {
     return new FixtureRunner(this);
   }
 
-  /** Executables for the bin tests: fake `gh` and `npm` that log to files in the fixture folder. */
-  installFakeTools({ npmStatus = 0, npmExtra = "" } = {}) {
+  /** Executables for the bin tests: a fake `gh`, and an `npm` that logs the call and fails, since a release runs no npm. */
+  installFakeTools() {
     mkdirSync(this.bin, { recursive: true });
     const log = (name) => join(this.dir, name);
     writeFileSync(log("releases.txt"), this.releases.map((tag) => `${tag}\n`).join(""));
@@ -201,9 +201,7 @@ export class Fixture {
       npm: lines(
         "#!/bin/sh",
         'echo "$@" >> "$FAKE_DIR/npm.log"',
-        'env > "$FAKE_DIR/npm.env"',
-        npmExtra,
-        `exit ${npmStatus}`,
+        "exit 1",
       ),
     };
     for (const [name, text] of Object.entries(tools)) {

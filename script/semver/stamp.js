@@ -1,10 +1,10 @@
-// Repository-specific: the files a release stamps, how, and the checks that must pass on the release commit.
+// Repository-specific: the files a release stamps and how. Unlike MVPA.css, a release runs no checks: they need
+// npm packages, and no third-party code may run beside the write token.
 
 export const VERSION_PATH = "package.json";
 export const VERSION_PATHS = ["package.json", "package-lock.json"];
 export const CHANGELOG_PATH = "CHANGELOG.md";
 export const PATHS = [...VERSION_PATHS, CHANGELOG_PATH];
-export const CHECKS = [["npm", "test"], ["npm", "run", "lint"]];
 
 const dump = (data) => JSON.stringify(data, null, 2) + "\n";
 

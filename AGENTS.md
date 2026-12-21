@@ -30,8 +30,8 @@ Each merge to `main` ends as one release: a commit `Release X.Y.Z`, a tag `X.Y.Z
 - Add a fragment `changelog.d/<branch-slug>.md` to each pull request. It holds a `level` (`patch`, `minor`, `major`) and the changelog text. `changelog.d/README.md` has the format. Without a fragment the merge releases a patch whose section holds only its heading.
 - Never edit `CHANGELOG.md`, the version in `package.json` or `package-lock.json` by hand, and never edit or delete a fragment that is on `main`. Only a release commit changes them.
 - `.github/workflows/surface.yml` runs the surface check on each pull request. Removing a layout, a mod, a layout option or an option choice needs `level: major`, or an `overrides` entry with a reason for the rule (`layout`, `mod`, `option`, `choice`).
-- The surface check is not a required check, and `main` has no branch protection. An invalid fragment or a failing test can still merge. Every release run then fails until a fix pull request repairs `main`. A branch protection or ruleset on `main` would refuse the release bot's push.
-- The release run tests and lints the release commit before it pushes. The write token is in the environment of the release step only, and the checks run without it.
+- The surface check is not a required check, and `main` has no branch protection. An invalid fragment can still merge. Every release run then fails until a fix pull request repairs `main`. A branch protection or ruleset on `main` would refuse the release bot's push.
+- The release job installs and runs no npm package, so it does not test or lint. Any process in that job can read the write token, so never add `npm ci`, `npm test` or another package to it. No workflow runs the tests on GitHub yet; the lefthook pre-push job runs them locally.
 
 ## Gotchas
 
