@@ -67,6 +67,17 @@ test("the README is not a fragment", () => {
   assert.equal(verdict().passed, true);
 });
 
+test("the fragments are read at head, not from the working tree", () => {
+  fixture = Fixture.create();
+  pullRequest({ "changelog.d/bad.md": fragment("huge") });
+  fixture.git("checkout", "-q", "main");
+
+  const result = new PullRequest({ base: "origin/main", head: "pr", root: fixture.work }).verdict();
+
+  assert.equal(result.passed, false);
+  assert.match(result.lines[0], /changelog\.d\/bad\.md: unknown level "huge"/);
+});
+
 test("the check exits one below major without an override", () => {
   fixture = Fixture.create();
   pullRequest({ "changelog.d/pr.md": FRAGMENT_OK }, { remove: ["mods/pane-right"] });

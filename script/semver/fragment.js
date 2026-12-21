@@ -45,7 +45,12 @@ function checkHeadings(headings, path) {
 export class Fragment {
   /** @type {(path: string) => Fragment} throws Invalid, its message always starting with the path */
   static read(path) {
-    const [front, body] = split(readFileSync(path, "utf8"), path);
+    return Fragment.parse(readFileSync(path, "utf8"), path);
+  }
+
+  /** @type {(text: string, path: string) => Fragment} throws Invalid, its message always starting with the path */
+  static parse(text, path) {
+    const [front, body] = split(text, path);
     const fragment = new Fragment(path, front, sectionsOf(body, path));
     fragment.validate();
     return fragment;
